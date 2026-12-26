@@ -1,50 +1,132 @@
-# ASA CrossServerChat 1.2
+# ASA CrossServerChat
 
-Windows x64 server plugin for [AsaApi 2.11](https://github.com/ArkServerApi/AsaApi/releases/tag/2.11). No client mod or Discord bot is required. Global player messages go to other maps via MariaDB and to Discord via an incoming webhook. Only the originating server posts to Discord. Tribe, alliance, local/proximity, slash commands and commands handled by AsaApi are excluded. There is no Discord-to-game path, account linking, mute list or word filter.
+Share global chat across **ARK: Survival Ascended** maps and optionally post it to a Discord channel. The plugin runs on the dedicated server. Players use the normal Global chat tab and don't need a client mod.
 
-Global chat starting with `//` is relayed with both slashes intact, e.g. `//here #there !everywhere`. A single leading `/` is reserved for commands such as `/tp` and `/loc`. Leading whitespace is ignored for this check. Messages already handled as commands by AsaApi are never relayed.
+For example, when Rowan from the Raptors tribe types `Anyone on Valguero?` on Island, players on the other maps see:
 
-## Updating from 1.0 or 1.1
+```text
+[Island]: [Raptors] Rowan: Anyone on Valguero?
+```
 
-Stop one map first. Replace **only** `CrossServerChat.dll` and `PluginInfo.json` in `ArkApi\Plugins\CrossServerChat`. Keep your existing `config.json` and `libmariadb.dll`. No SQL changes are needed. Restart and check for `Discord via AsaApi HTTP`. Send `//here #there !everywhere` in global chat and check Discord. Update every map: older versions also filter `//` when reading incoming messages from MariaDB.
+Discord shows `Island` as the sender and `[Rowan][Raptors]:  Anyone on Valguero?` as the message. Only the originating map posts to Discord.
 
-**TLS limitation:** [AsaApi 2.11's native POST implementation](https://github.com/ArkServerApi/AsaApi/blob/2.11/AsaApi/Core/Private/Tools/Requests.cpp#L329-L336) uses `VERIFY_NONE` for the default HTTPS client. Traffic is encrypted, but the server certificate is not verified. An intermediary could intercept the webhook token and chat. If you require verified HTTPS, leave `WebHooks.Chat_Webhook.Webhook` empty on this build. MariaDB TLS is separate and unchanged.
+## Choose your setup
 
-## Stage on two maps first
+- **Cross-server chat:** Connect each map to the same MariaDB database and set `Enable_Cross_Chat` to `true`. Leave the Discord webhook empty.
+- **Discord only:** Set `Enable_Cross_Chat` to `false` and configure a webhook. You can skip the MariaDB setup.
+- **Both:** Enable cross-server chat and configure the same Discord webhook on every map.
 
-1. Install AsaApi 2.11 and the current x64 Microsoft Visual C++ Redistributable on both servers. Stop the servers. Back up and move DiscordIntegrator **outside** the `ArkApi/Plugins` directory. Two active relays can produce duplicate messages.
-2. In HeidiSQL select the shared MariaDB database, open `schema.sql` and run it **once** as a schema owner. It adds `asa_global_chat` and `asa_chat_sequence` without touching old tables. Do **not** import `discordchat.sql`. Use a dedicated runtime account with `SELECT`, `INSERT`, `UPDATE` on just the two new tables. Restrict database access to the game servers.
-3. Copy the entire `CrossServerChat` folder from the ZIP into `ShooterGame\Binaries\Win64\ArkApi\Plugins\` on each server. Keep `libmariadb.dll` beside `CrossServerChat.dll`. Do not copy the ZIP root as the plugin directory.
-4. Edit **each** `CrossServerChat\config.json`. The release contains no credentials. Restart after edits.
-   - `ServerName`: unique display name per server, e.g. `Island` and `Valguero`. This identifies the source in ASA and serves as the Discord webhook username. Duplicate names suppress one another's messages.
-   - `Cluster`: same value for all maps that should communicate. Use 1–48 ASCII letters, digits, hyphens or underscores. Different clusters should also use separate Discord channels if isolation is required.
-   - `MySQL`: copy `HostAddress`, `Port` (number), `Username`, `Password`, `DataBaseName` from your installation or use the new account. `RequireTLS` defaults to `true`. Use the hostname on the MariaDB certificate and set `CAFile` to an absolute PEM path for a private CA if needed. Only use `false` on a trusted private network or inside a secure tunnel. Avoid sending credentials over the public Internet in plaintext.
-   - `WebHooks.Chat_Webhook.Webhook`: paste the same Discord channel webhook URL on every map. Use `https://discord.com/api/webhooks/<id>/<token>` without extra parameters. Leave empty to disable Discord. `Enable_Cross_Chat: false` disables MariaDB independently.
-5. Start both servers and inspect `ShooterGame\Binaries\Win64\logs\ArkApi.log`. The startup message reports enabled features; network errors are logged separately. Check that global chat appears once on each server and once in Discord, with the originating map as author. Test in both directions with and without a tribe, a Unicode name, an apostrophe and `@everyone` (no ping). Confirm that `/tp`, tribe, local and alliance messages stay private. Restart one server: old messages should not replay.
+Discord delivery is one-way, from ARK to Discord. No Discord bot is required.
 
-Rollback: stop the servers, remove `CrossServerChat` from `Plugins`, restore the old plugin and restart. No database rollback is necessary. Keep the old config, exports and webhook URL private.
+## Installation
 
-## Formatting and compatibility
+### 1. Install the plugin on each server
 
-The example uses the supplied `In_Game_Chat_Format`, `Colors.Default_Colors` and Discord markdown formats. `ServerName_Format` is the ASA chat sender; the body defaults to `[Tribe] Player: message`. With no tribe the brackets are omitted. Game templates use `{servername}`, `{tribename}`, `{playername}` and `{message}`. RGB values range from 0 to 255. `Colors.Admin_Colors` uses ASA's native admin flag. There is no dependency on Permissions and no VIP/group tag lookup.
+You'll need a Windows x64 dedicated server with [AsaApi 2.11](https://github.com/ArkServerApi/AsaApi/releases/tag/2.11) and the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
-`Format_Local_Global: true` replaces the normal local global-chat broadcast with formatted server chat. Set it to `false` for stock local display; remote messages remain formatted. AsaApi invokes callbacks before the original game handler. Do not rely on later game or third-party moderation to suppress already-relayed messages.
+1. Stop the ARK server.
+2. Extract the **full** `CrossServerChat-1.2-win64.zip` package. If you have the source code instead, [build the package](#build-and-test-from-source) first.
+3. Copy the `CrossServerChat` folder into `ShooterGame\Binaries\Win64\ArkApi\Plugins\`.
+4. Check that `CrossServerChat.dll`, `libmariadb.dll`, `PluginInfo.json` and `config.json` are together in `Plugins\CrossServerChat\`. Keep both DLLs even for Discord-only setups.
 
-`Format_In_Tribe` uses `{0}` player, `{1}` tribe, `{2}` text. `Format_No_Tribe` uses `{0}` player, `{1}` text. Defaults produce a fenced `md` block as in the screenshot. Player-provided backticks cannot terminate the block; Discord mention parsing is disabled. Names are limited to 128 UTF-8 bytes and messages to 1,024 bytes. The rendered Discord content must fit 2,000 bytes.
+### 2. Set up MariaDB for cross-server chat
 
-## Delivery and retention
+Run this step **once per shared database**, not once per map. Use a MariaDB client such as HeidiSQL and an account that can create databases and tables.
 
-AsaApi callbacks capture plain strings and display incoming chat on the game thread. The Discord worker dispatches one asynchronous JSON POST at a time via `API::Requests::CreatePostRequest` with `wait=true`. The worker waits up to 30 seconds for an AsaApi tick callback without blocking the game. A missing HTTP status indicates a transport failure; check nearby `[API]` log lines for details. HTTP 404 generally means the webhook was deleted or its URL is incorrect. Do not share the URL in logs.
+```sql
+CREATE DATABASE IF NOT EXISTS asa_chat CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+USE asa_chat;
+```
 
-The independent MariaDB worker polls every 500 ms with display on the next one-second API timer. Each cluster has a transactionally ordered cursor. The initial connection skips history; reconnection resumes the in-memory cursor. Duplicate database retries reuse an event ID. No Steam IDs, EOS IDs, IP addresses or Discord accounts are stored by this plugin.
+With `asa_chat` selected, open and execute `schema.sql` from the full package. Run `SHOW TABLES;` to confirm that `asa_global_chat` and `asa_chat_sequence` exist.
 
-This is live chat, not a durable queue. Each outbound queue holds 512 messages; a full queue drops new deliveries. Shutdown discards pending messages. Discord retries HTTP 429 and server errors up to three times; it does not retry ambiguous transport errors. Discord cannot guarantee exactly-once delivery. Incoming display is limited to 24 messages per timer. Network timeouts may delay plugin unload.
+Create a dedicated database user for the plugin. Grant it `SELECT`, `INSERT` and `UPDATE` on those two tables only. Restrict database access to the game servers.
 
-Chat history stays in `asa_global_chat` until an operator purges it. If needed, schedule `DELETE FROM asa_global_chat WHERE created_at < NOW() - INTERVAL 7 DAY LIMIT 5000;` using a maintenance account. Do not reset `asa_chat_sequence` while the relay is in use.
+### 3. Configure each map
+
+Edit `Plugins\CrossServerChat\config.json` on **each server**. Keep the full file and change the settings below. The example uses two maps:
+
+- **First server:** `ServerName` = `Island`, `Cluster` = `pve`
+- **Second server:** `ServerName` = `Valguero`, `Cluster` = `pve`
+
+`ServerName` must be unique within the cluster. Maps with the same name ignore each other's messages. `Cluster` must match exactly on maps that share chat. Use 1–48 letters (`A–Z`, `a–z`), digits, hyphens or underscores. Use different cluster names and Discord channels to keep separate communities apart.
+
+If `Enable_Cross_Chat` is `true`, fill in the `MySQL` section. For example:
+
+```json
+{
+  "HostAddress": "db.example.com",
+  "Port": 3306,
+  "Username": "asa_chat_user",
+  "Password": "replace-with-your-database-password",
+  "DataBaseName": "asa_chat",
+  "RequireTLS": true,
+  "CAFile": ""
+}
+```
+
+Replace the example values with your MariaDB connection details. Use `127.0.0.1` only if MariaDB runs on the same machine as that map. For a remote database, use the hostname on its TLS certificate. If you use a private certificate authority, set `CAFile` to the absolute path of its PEM file, for example `C:/certs/mariadb-ca.pem`. Keep `RequireTLS` enabled unless the connection is local or protected by a secure tunnel.
+
+### 4. Configure Discord (optional)
+
+> **TLS limitation:** [AsaApi 2.11's HTTP client](https://github.com/ArkServerApi/AsaApi/blob/2.11/AsaApi/Core/Private/Tools/Requests.cpp#L329-L336) encrypts webhook traffic but does not verify the server certificate. An intermediary could intercept the webhook token and chat. If you require verified HTTPS, leave the webhook empty. This does not affect MariaDB TLS.
+
+1. In Discord, open the destination channel's **Edit Channel → Integrations → Webhooks** settings. You need the **Manage Webhooks** permission.
+2. Create a webhook, save it and select **Copy Webhook URL**.
+3. Paste the URL into `WebHooks.Chat_Webhook.Webhook` on every map that should post to this channel. Use the URL as copied, without extra query parameters.
+
+Keep `config.json` private. Anyone with the webhook URL can post to the channel.
+
+### 5. Start the servers and test
+
+Start each map and check `ShooterGame\Binaries\Win64\logs\ArkApi.log` for `[CrossServerChat]`. The startup line shows which features are enabled. Restart the server after changing its configuration.
+
+1. Send `Hello from Island` in **Global** chat. Confirm it appears once on Valguero, then reply from Valguero.
+2. If Discord is enabled, check the destination channel. The first successful delivery after startup logs `Discord confirmed first chat delivery via AsaApi HTTP`.
+3. Send a tribe message and confirm it stays in tribe chat.
+
+## Using chat
+
+Players don't need a special command. Type in **Global** to send a message to the cluster. Tribe, alliance and local/proximity chat stay in their own channels.
+
+- `/tp` and other messages starting with a single `/` are reserved for commands and aren't forwarded.
+- `//hello` is public chat. Both slashes appear in-game and on Discord.
+- Discord mentions such as `@everyone` display as text without sending notifications.
+
+AsaApi commands are excluded even if they use a different prefix. The plugin receives chat before ARK's default handler, so moderation that runs later may not prevent a message from being relayed.
+
+## Customising the display
+
+In `In_Game_Chat_Format`, set `ServerName_Format` to control the sender label and `Chat_Format` to control the message body. The default body is `{tribename} {playername}: {message}`. `TribeName_Format` and `PlayerName_Format` style the names separately. Players without a tribe have no tribe label.
+
+- Set `Format_Local_Global` to `false` to keep ARK's standard appearance on the sending map. Messages from other maps still use the plugin's formatting.
+- Set RGB values from 0 to 255 in `Colors.Default_Colors` and `Colors.Admin_Colors`. Admin styling uses ARK's native admin flag.
+- Under `WebHooks.Chat_Webhook`, `Format_In_Tribe` uses `{0}` for player, `{1}` for tribe and `{2}` for text. `Format_No_Tribe` uses `{0}` for player and `{1}` for text.
+
+Player and tribe names are limited to 128 UTF-8 bytes each, message text to 1,024 bytes and formatted Discord content to 2,000 bytes.
+
+## Troubleshooting
+
+- **MariaDB error 1146:** A required table is missing. Check `DataBaseName` and run `schema.sql` in that database.
+- **Chat works on one map only:** Check that both maps use the same database and `Cluster`, different `ServerName` values and `Enable_Cross_Chat: true`.
+- **Discord HTTP 404:** Check that the webhook still exists and copy its URL again. If there's no HTTP status, check the surrounding `[API]` log entries for connection errors.
+- **Discord HTTP 429:** Discord is rate-limiting requests. The plugin waits before retrying. It retries rate limits and server errors up to three times.
+
+## Maintenance
+
+**Updates:** Stop each server, back up `config.json` and extract the update-only ZIP into `Plugins\CrossServerChat\`. For version 1.2, replace only `CrossServerChat.dll` and `PluginInfo.json`. Restart every map so they all handle `//` messages consistently.
+
+**Delivery:** The plugin skips earlier chat on startup and resumes from its last position after a temporary database disconnect. Each outbound queue holds 512 messages. New deliveries are dropped when a queue fills, and pending messages are lost on shutdown.
+
+**Retention:** MariaDB keeps player names, tribe names and messages in `asa_global_chat` until you delete them. To retain seven days of chat, schedule the following query with a maintenance account. It removes up to 5,000 expired rows per run. Do not reset `asa_chat_sequence` while the plugin is running.
+
+```sql
+DELETE FROM asa_global_chat WHERE created_at < NOW() - INTERVAL 7 DAY LIMIT 5000;
+```
 
 ## Build and test from source
 
-Use PowerShell 7, Git, GitHub CLI and Visual Studio 2022 Build Tools with MSVC x64 and the Windows SDK.
+Developers need PowerShell 7, Git, GitHub CLI and Visual Studio 2022 Build Tools with MSVC x64 and the Windows SDK. From the project root, run:
 
 ```powershell
 .\setup.ps1 -WithTestServer
@@ -53,8 +135,6 @@ Use PowerShell 7, Git, GitHub CLI and Visual Studio 2022 Build Tools with MSVC x
 .\package.ps1
 ```
 
-Setup downloads pinned AsaApi 2.11 headers/import library and MariaDB Connector/C 3.4.9 into `.deps`. Omit `-WithTestServer` and the integration step if a local database test is not required. Build runs offline formatting and mock webhook tests. Integration uses a disposable loopback-only MariaDB 10.6.20 instance and synthetic messages. `.\build\Tests.exe --check-config <path>` validates JSON without contacting either service. Packaging uses the blank example even if `dist\CrossServerChat\config.json` has been edited.
+Setup downloads AsaApi 2.11 and MariaDB Connector/C 3.4.9 into `.deps`. The build runs offline formatting and mock webhook tests. The integration test uses a temporary local MariaDB 10.6.20 instance. To skip it, omit `-WithTestServer` and `.\tests\integration.ps1`.
 
-## Reference limits
-
-REA 7.2.0 with Ghidra 12.2 did not recover the chat handler at the supplied PDB's address `0x180019620` in the Themida-protected DLL. The `.dll` and `.dll.arkapi` copies matched. PDB symbols identified the chat hook, color config and webhook queue, not their implementations. This is independent code based on the public API, configuration, screenshot and exported column names. The supplied SQL is a data dump with legacy Steam IDs, not schema DDL or a compatible live transport. Do not mix old and new relays in the same cluster during rollout.
+The full and update-only ZIPs are written to `dist\`. The full ZIP uses `config.example.json` for its blank configuration. To validate a configuration without contacting MariaDB or Discord, run `.\build\Tests.exe --check-config <path>`.
