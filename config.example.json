@@ -1,0 +1,41 @@
+{
+  "ServerName": "Island",
+  "Cluster": "main",
+  "Enable_Cross_Chat": true,
+  "MySQL": {
+    "HostAddress": "",
+    "Port": 3306,
+    "Username": "",
+    "Password": "",
+    "DataBaseName": "",
+    "RequireTLS": true,
+    "CAFile": ""
+  },
+  "In_Game_Chat_Format": {
+    "Format_Local_Global": true,
+    "ServerName_Format": "[{servername}]",
+    "Chat_Format": "{tribename} {playername}: {message}",
+    "TribeName_Format": "[{tribename}]",
+    "PlayerName_Format": "{playername}"
+  },
+  "Colors": {
+    "Default_Colors": {
+      "Message_Color": { "Red": 255, "Green": 255, "Blue": 255 },
+      "Name_Color": { "Red": 255, "Green": 204, "Blue": 0 },
+      "TribeName_Color": { "Red": 0, "Green": 62, "Blue": 235 }
+    },
+    "Admin_Colors": {
+      "Tag": "[Admin] ",
+      "Message_Color": { "Red": 0, "Green": 255, "Blue": 255 },
+      "Name_Color": { "Red": 255, "Green": 0, "Blue": 255 },
+      "TribeName_Color": { "Red": 255, "Green": 255, "Blue": 0 }
+    }
+  },
+  "WebHooks": {
+    "Chat_Webhook": {
+      "Webhook": "",
+      "Format_In_Tribe": "```md\n[{0}][{1}]:  {2}\n```\n",
+      "Format_No_Tribe": "```md\n[{0}]:  {1}\n```\n"
+    }
+  }
+}

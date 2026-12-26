@@ -1,0 +1,8 @@
+/.deps/
+/build/
+/dist/
+/DiscordIntegrator.ASA.v1.02/
+/discordchat.sql
+config.json
+*.pdb
+*.obj

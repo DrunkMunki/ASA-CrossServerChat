@@ -1,0 +1,6 @@
+{
+  "FullName": "ASA CrossServerChat",
+  "Description": "Global chat across maps via MariaDB and outbound Discord webhook.",
+  "Version": 1.2,
+  "MinApiVersion": 2.11
+}
