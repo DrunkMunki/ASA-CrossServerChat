@@ -1,0 +1,48 @@
+name: Build ASA CrossServerChat
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\setup.ps1 -WithTestServer
+
+      - name: Compile plugin and run offline tests
+        run: .\build.cmd
+
+      - name: Test against temporary MariaDB
+        run: .\tests\integration.ps1
+
+      - name: Package full deployment
+        run: .\package.ps1
+
+      - name: Upload deployment ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/CrossServerChat-*-win64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

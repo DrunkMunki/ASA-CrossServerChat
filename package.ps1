@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$destination = Join-Path $PSScriptRoot 'dist\CrossServerChat-1.2-win64.zip'
+$version = (Get-Content "$PSScriptRoot\dist\CrossServerChat\PluginInfo.json" -Raw | ConvertFrom-Json).Version
+if ("$version" -notmatch '^\d+(\.\d+)*$') { throw 'Invalid plugin version in PluginInfo.json' }
+$destination = Join-Path $PSScriptRoot "dist\CrossServerChat-$version-win64.zip"
 $stream = [IO.File]::Create($destination)
 try {
     $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
@@ -19,5 +21,3 @@ try {
     $stream.Dispose()
 }
 Write-Host "Packaged $destination"
-Compress-Archive -Path "$PSScriptRoot\dist\CrossServerChat\CrossServerChat.dll", "$PSScriptRoot\dist\CrossServerChat\PluginInfo.json" `
-    -DestinationPath "$PSScriptRoot\dist\CrossServerChat-1.2-update-only.zip" -Force

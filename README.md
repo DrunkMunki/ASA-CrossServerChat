@@ -25,7 +25,7 @@ Discord delivery is one-way, from ARK to Discord. No Discord bot is required.
 You'll need a Windows x64 dedicated server with [AsaApi 2.11](https://github.com/ArkServerApi/AsaApi/releases/tag/2.11) and the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 1. Stop the ARK server.
-2. Extract the **full** `CrossServerChat-1.2-win64.zip` package. If you have the source code instead, [build the package](#build-and-test-from-source) first.
+2. Open [GitHub Actions](https://github.com/DrunkMunki/ASA-CrossServerChat/actions/workflows/build.yml), select a successful `main` run and download `CrossServerChat-<version>-win64.zip` under **Artifacts**. Extract it to a temporary folder. You can also [build the package from source](#build-and-test-from-source).
 3. Copy the `CrossServerChat` folder into `ShooterGame\Binaries\Win64\ArkApi\Plugins\`.
 4. Check that `CrossServerChat.dll`, `libmariadb.dll`, `PluginInfo.json` and `config.json` are together in `Plugins\CrossServerChat\`. Keep both DLLs even for Discord-only setups.
 
@@ -114,7 +114,7 @@ Player and tribe names are limited to 128 UTF-8 bytes each, message text to 1,02
 
 ## Maintenance
 
-**Updates:** Stop each server, back up `config.json` and extract the update-only ZIP into `Plugins\CrossServerChat\`. For version 1.2, replace only `CrossServerChat.dll` and `PluginInfo.json`. Restart every map so they all handle `//` messages consistently.
+**Updates:** Every build contains a full installation. Stop each server and back up `config.json`. Extract the ZIP to a temporary folder and copy the contents of `CrossServerChat` into `Plugins\CrossServerChat\` **except `config.json`**. The packaged config has blank credentials. Restart each map after updating.
 
 **Delivery:** The plugin skips earlier chat on startup and resumes from its last position after a temporary database disconnect. Each outbound queue holds 512 messages. New deliveries are dropped when a queue fills, and pending messages are lost on shutdown.
 
@@ -137,4 +137,6 @@ Developers need PowerShell 7, Git, GitHub CLI and Visual Studio 2022 Build Tools
 
 Setup downloads AsaApi 2.11 and MariaDB Connector/C 3.4.9 into `.deps`. The build runs offline formatting and mock webhook tests. The integration test uses a temporary local MariaDB 10.6.20 instance. To skip it, omit `-WithTestServer` and `.\tests\integration.ps1`.
 
-The full and update-only ZIPs are written to `dist\`. The full ZIP uses `config.example.json` for its blank configuration. To validate a configuration without contacting MariaDB or Discord, run `.\build\Tests.exe --check-config <path>`.
+Packaging writes `dist\CrossServerChat-<version>-win64.zip` using the version from `PluginInfo.json` and a blank configuration from `config.example.json`. To validate a configuration without contacting MariaDB or Discord, run `.\build\Tests.exe --check-config <path>`.
+
+GitHub Actions runs the same build and tests on pushes and pull requests to `main`. Each successful run provides one full deployment ZIP for 30 days. Use **Run workflow** to start a build manually.
