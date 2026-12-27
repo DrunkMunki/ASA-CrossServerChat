@@ -3,6 +3,7 @@ name: Build ASA CrossServerChat
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -15,6 +16,9 @@ jobs:
     name: Build and test Windows x64
     runs-on: windows-2025
     timeout-minutes: 20
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
     defaults:
       run:
         shell: pwsh
@@ -24,6 +28,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Verify release tag matches PluginInfo.json
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Content PluginInfo.json -Raw | ConvertFrom-Json).Version
+          if ($env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Expected tag v$version for this build, got $env:GITHUB_REF_NAME"
+          }
 
       - name: Install build and test dependencies
         env:
@@ -40,9 +52,38 @@ jobs:
         run: .\package.ps1
 
       - name: Upload deployment ZIP
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/CrossServerChat-*-win64.zip
           archive: false
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Fetch tag for release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify and publish the tested deployment ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          DIGEST: ${{ needs.build.outputs.artifact-digest }}
+        run: |
+          zip="CrossServerChat-${GITHUB_REF_NAME#v}-win64.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$zip"
+          printf '%s  %s\n' "${DIGEST#sha256:}" "$zip" | sha256sum --check
+          gh release create "$GITHUB_REF_NAME" "$zip" \
+            --verify-tag --notes-from-tag --title "ASA CrossServerChat $GITHUB_REF_NAME"
