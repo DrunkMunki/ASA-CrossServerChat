@@ -164,9 +164,10 @@ bool isPublicText(const std::string& text, bool spam, bool command) {
     return text[first] != '/' || text.compare(first, 2, "//") == 0;
 }
 
-bool normalize(Message& m) {
+bool normalize(Message& m, bool spectator) {
     m.server = clean(m.server, 80);
     m.player = clean(m.player, 128);
+    if (spectator && m.player.empty()) m.player = "Spectator";
     m.tribe = clean(m.tribe, 128);
     m.text = clean(m.text, 1024);
     return !m.server.empty() && !m.player.empty() && isPublicText(m.text, false, false);

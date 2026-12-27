@@ -25,7 +25,7 @@ chat::Post nativeDiscordPost() {
                 }
                 done(ok, std::move(result), std::move(headers));
             },
-            payload, "application/json; charset=utf-8", {"User-Agent:ASA-CrossServerChat/1.3"},
+            payload, "application/json; charset=utf-8", {"User-Agent:ASA-CrossServerChat/1.4"},
             5L, 10L, 5L);
     };
 }
@@ -42,14 +42,24 @@ void display(const chat::Message& message) {
 
 bool onChat(AShooterPlayerController* player, FString* text, int mode, int, bool spam, bool command) {
     if (!relay || !player || !text || mode != EChatSendMode::GlobalChat ||
-        !player->PlayerStateField().Get() || AsaApi::GetApiUtils().GetStatus() != AsaApi::ServerStatus::Ready)
+        AsaApi::GetApiUtils().GetStatus() != AsaApi::ServerStatus::Ready)
         return false;
     try {
         auto body = utf8(*text);
         if (!chat::isPublicText(body, spam, command)) return false;
-        chat::Message message{relay->settings.server, utf8(player->GetCharacterName()),
-                              utf8(player->GetTribeName()), std::move(body), player->bIsAdmin()()};
-        if (!chat::normalize(message)) return false;
+
+        const bool spectator = player->IsSpectator(false);
+        chat::Message message{relay->settings.server, {}, {}, std::move(body), player->bIsAdmin()()};
+        if (spectator) {
+            // Spectators may have no survivor. The SDK display-name helper also
+            // handles a missing player state without dereferencing it.
+            message.player = utf8(AsaApi::IApiUtils::GetSteamName(player));
+        } else {
+            if (!player->PlayerStateField().Get()) return false;
+            message.player = utf8(player->GetCharacterName());
+            message.tribe = utf8(player->GetTribeName());
+        }
+        if (!chat::normalize(message, spectator)) return false;
         relay->submit(message);
         if (relay->settings.formatLocal) {
             display(message);

@@ -89,6 +89,7 @@ Start each map and check `ShooterGame\Binaries\Win64\logs\ArkApi.log` for `[Cros
 
 Players don't need a special command. Type in **Global** to send a message to the cluster. Tribe, alliance and local/proximity chat stay in their own channels.
 
+- Spectators can use Global chat without a survivor. Their platform display name (or `Spectator` if unavailable) appears in-game, in the shared chat history and on Discord when enabled. Spectators have no tribe label. Admin styling still follows ARK's admin flag.
 - `/tp` and other messages starting with a single `/` are reserved for commands and aren't forwarded.
 - `//hello` is public chat. Both slashes appear in-game and on Discord.
 - Common emoticons such as `:(`, `:)`, `:D` and `;)` stay outside the in-game colour tags so ARK can render them. Discord receives the original text.

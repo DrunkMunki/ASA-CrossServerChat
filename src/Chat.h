@@ -28,7 +28,7 @@ struct Settings {
 
 Settings loadSettings(const std::filesystem::path& file);
 bool isPublicText(const std::string& text, bool spam, bool command);
-bool normalize(Message& message);
+bool normalize(Message& message, bool spectator = false);
 std::string gameSender(const Settings&, const Message&);
 std::string gameText(const Settings&, const Message&);
 std::string discordPayload(const Settings&, const Message&);

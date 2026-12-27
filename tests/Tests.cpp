@@ -100,6 +100,27 @@ void emoticons(Settings s) {
     CHECK(gameText(s, m) == color + m.text + "</>");
 }
 
+void spectatorChat(const Settings& s) {
+    Message named{"Gen1", "  Observer  ", "", "test", true};
+    CHECK(normalize(named, true));
+    CHECK(named.player == "Observer" && named.tribe.empty());
+    CHECK(gameText(s, named).starts_with("[Admin] " + s.admin.player + "Observer</>"));
+    CHECK(Json::parse(discordPayload(s, named))["content"] == "```md\n[Observer]:  test\n```\n");
+
+    Message unnamed{"Gen1", "   ", "", "hello", false};
+    CHECK(!normalize(unnamed)); // A missing survivor name alone does not imply spectator mode.
+    CHECK(normalize(unnamed, true));
+    CHECK(unnamed.player == "Spectator" && !unnamed.admin);
+    CHECK(gameText(s, unnamed).starts_with(s.normal.player + "Spectator</>"));
+    CHECK(Json::parse(discordPayload(s, unnamed))["content"] == "```md\n[Spectator]:  hello\n```\n");
+    unnamed.text = " /tp";
+    CHECK(!normalize(unnamed, true));
+    unnamed.text = "//hello";
+    CHECK(normalize(unnamed, true));
+    unnamed.text = " ";
+    CHECK(!normalize(unnamed, true));
+}
+
 void webhook(Settings s) {
     s.crossChat = false;
     std::promise<HttpCallback> calls[4];
@@ -172,6 +193,14 @@ void database(Settings s) {
     CHECK(incoming.front().player == message.message.player && incoming.front().admin);
     CHECK(incoming.front().tribe == message.message.tribe && valguero.poll(cursor).empty());
     CHECK(island.poll(localCursor).empty());
+    Message spectator{"Island", "", "", "spectator global", true};
+    CHECK(normalize(spectator, true));
+    island.publish(Event(spectator));
+    auto remote = valguero.poll(cursor);
+    CHECK(remote.size() == 1 && remote.front().player == "Spectator");
+    CHECK(remote.front().admin && remote.front().tribe.empty() && remote.front().text == spectator.text);
+    CHECK(gameText(other, remote.front()) == gameText(s, spectator));
+    CHECK(island.poll(localCursor).empty());
     other.cluster = "separate";
     CHECK(Database(other).latest() == 0);
     other.cluster = s.cluster;
@@ -223,8 +252,9 @@ int main(int argc, char** argv) try {
     auto s = testConfig(argv[1]);
     formats(s);
     emoticons(s);
+    spectatorChat(s);
     webhook(s);
-    std::cout << "Formatting, emoticons, filtering, config validation and mock Discord worker passed.\n";
+    std::cout << "Formatting, emoticons, spectator chat, filtering, config validation and mock Discord worker passed.\n";
     if (argc == 3) {
         s.db.port = std::stoul(argv[2]);
         char* password = nullptr;
