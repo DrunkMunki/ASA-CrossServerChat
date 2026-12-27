@@ -141,15 +141,3 @@ Setup downloads AsaApi 2.11 and MariaDB Connector/C 3.4.9 into `.deps`. The buil
 
 Packaging writes `dist\CrossServerChat-<version>-win64.zip` using the version from `PluginInfo.json` and a blank configuration from `config.example.json`. To validate a configuration without contacting MariaDB or Discord, run `.\build\Tests.exe --check-config <path>`.
 
-GitHub Actions runs the same build and tests on pushes and pull requests to `main`. Each successful run provides one full deployment ZIP for 30 days. Use **Run workflow** to start a build manually.
-
-## Publishing a release
-
-After the version change is on `main`, create an annotated tag matching `Version` in `PluginInfo.json` (for example, `v1.3` for `1.3`). The tag message becomes the public release notes.
-
-```powershell
-git tag -a v1.3 -m "Describe the changes in this release"
-git push origin v1.3
-```
-
-Only a version tag push publishes a release. CI checks the tag against the plugin version, runs the Windows build and tests, verifies the ZIP's SHA-256 digest and attaches that full ZIP to the release.
