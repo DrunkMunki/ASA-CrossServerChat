@@ -4,6 +4,7 @@
 #include <fstream>
 #include <regex>
 #include <stdexcept>
+#include <string_view>
 
 namespace chat {
 using Json = nlohmann::json;
@@ -31,6 +32,31 @@ std::string gameSafe(std::string text) {
     std::replace(text.begin(), text.end(), '<', '[');
     std::replace(text.begin(), text.end(), '>', ']');
     return text;
+}
+
+std::string gameMessage(std::string_view text, const std::string& color) {
+    // ARK expands faces into Chat.Image tags, which cannot nest inside RichColor.
+    // Leave the face and its surrounding spaces intact for the client to parse.
+    static constexpr std::string_view faces[] = {
+        ":(", ":)", ";)", ":D", ":P", ":p", ";P", ";p", ":O", ":o", ":'(",
+        ":-(", ":-)", ";-)", ":-D", ":-P", ":-p"
+    };
+    std::string out;
+    size_t start = 0;
+    for (size_t i = text.find_first_of(":;"); i != text.npos; i = text.find_first_of(":;", i + 1)) {
+        for (auto face : faces) {
+            if (!text.substr(i).starts_with(face)) continue;
+            size_t end = i;
+            while (end > start && text[end - 1] == ' ') --end;
+            if (end > start) out.append(color).append(text.substr(start, end - start)).append("</>");
+            start = i + face.size();
+            while (start < text.size() && text[start] == ' ') ++start;
+            out.append(text.substr(end, start - end));
+            break;
+        }
+    }
+    if (start < text.size()) out.append(color).append(text.substr(start)).append("</>");
+    return out;
 }
 
 std::string discordSafe(std::string text) {
@@ -156,7 +182,7 @@ std::string gameText(const Settings& s, const Message& m) {
     const auto tribe = m.tribe.empty() ? "" :
         c.tribe + render(s.tribeFormat, {{"{tribename}", gameSafe(m.tribe)}}) + "</>";
     auto text = render(s.chatFormat, {{"{tribename}", tribe}, {"{playername}", player},
-        {"{message}", c.message + gameSafe(m.text) + "</>"}, {"{servername}", gameSafe(m.server)}});
+        {"{message}", gameMessage(gameSafe(m.text), c.message)}, {"{servername}", gameSafe(m.server)}});
     text.erase(0, text.find_first_not_of(' '));
     return c.tag + text;
 }

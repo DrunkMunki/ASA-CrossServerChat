@@ -25,7 +25,7 @@ chat::Post nativeDiscordPost() {
                 }
                 done(ok, std::move(result), std::move(headers));
             },
-            payload, "application/json; charset=utf-8", {"User-Agent:ASA-CrossServerChat/1.2"},
+            payload, "application/json; charset=utf-8", {"User-Agent:ASA-CrossServerChat/1.3"},
             5L, 10L, 5L);
     };
 }

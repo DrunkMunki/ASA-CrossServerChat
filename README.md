@@ -91,6 +91,7 @@ Players don't need a special command. Type in **Global** to send a message to th
 
 - `/tp` and other messages starting with a single `/` are reserved for commands and aren't forwarded.
 - `//hello` is public chat. Both slashes appear in-game and on Discord.
+- Common emoticons such as `:(`, `:)`, `:D` and `;)` stay outside the in-game colour tags so ARK can render them. Discord receives the original text.
 - Discord mentions such as `@everyone` display as text without sending notifications.
 
 AsaApi commands are excluded even if they use a different prefix. The plugin receives chat before ARK's default handler, so moderation that runs later may not prevent a message from being relayed.

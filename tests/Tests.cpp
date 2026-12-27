@@ -74,6 +74,32 @@ void formats(const Settings& s) {
     CHECK(normalize(m) && m.text.size() == 1023);
 }
 
+void emoticons(Settings s) {
+    Message m{"Gen1", "Player", "", "locations on Gen1 :(", true};
+    CHECK(normalize(m));
+    const auto& admin = s.admin.message;
+    CHECK(gameText(s, m).ends_with(admin + "locations on Gen1</> :("));
+    CHECK(Json::parse(discordPayload(s, m))["content"] == "```md\n[Player]:  locations on Gen1 :(\n```\n");
+    CHECK(m.text == "locations on Gen1 :(");
+
+    // Isolate the body so we can check every opening and closing tag.
+    s.chatFormat = "{message}";
+    m.admin = false;
+    const auto& color = s.normal.message;
+    for (auto faces : {":(", ":)", ":D", ";)", ":(:)", ":)  :( ;)", ":-("}) {
+        m.text = faces;
+        CHECK(gameText(s, m) == faces);
+    }
+    m.text = "hello :)  world :D bye";
+    CHECK(gameText(s, m) == color + "hello</> :)  " + color + "world</> :D " + color + "bye</>");
+    m.text = "🦖:(oops";
+    CHECK(gameText(s, m) == color + "🦖</>:(" + color + "oops</>");
+    m.text = ":) <img src=\"Chat.Image\"/> :(";
+    CHECK(gameText(s, m) == ":) " + color + "[img src=\"Chat.Image\"/]</> :(");
+    m.text = "https://example.org at 12:34";
+    CHECK(gameText(s, m) == color + m.text + "</>");
+}
+
 void webhook(Settings s) {
     s.crossChat = false;
     std::promise<HttpCallback> calls[4];
@@ -137,11 +163,12 @@ void database(Settings s) {
     auto cursor = valguero.latest();
     CHECK(cursor > 0 && valguero.poll(cursor).empty());
     auto localCursor = cursor;
-    Event message({"Island", "♥ Test", "Bob's tribe", "//here #there !everywhere a'\\b; hello 🦖", true});
+    Event message({"Island", "♥ Test", "Bob's tribe", "//here #there !everywhere a'\\b; hello 🦖 :(", true});
     island.publish(message);
     island.publish(message); // retry after an ambiguous commit
     auto incoming = valguero.poll(cursor);
     CHECK(incoming.size() == 1 && incoming.front().text == message.message.text);
+    CHECK(gameText(other, incoming.front()).ends_with("🦖</> :("));
     CHECK(incoming.front().player == message.message.player && incoming.front().admin);
     CHECK(incoming.front().tribe == message.message.tribe && valguero.poll(cursor).empty());
     CHECK(island.poll(localCursor).empty());
@@ -195,8 +222,9 @@ int main(int argc, char** argv) try {
     }
     auto s = testConfig(argv[1]);
     formats(s);
+    emoticons(s);
     webhook(s);
-    std::cout << "Formatting, filtering, config validation and mock Discord worker passed.\n";
+    std::cout << "Formatting, emoticons, filtering, config validation and mock Discord worker passed.\n";
     if (argc == 3) {
         s.db.port = std::stoul(argv[2]);
         char* password = nullptr;
